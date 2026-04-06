@@ -95,6 +95,18 @@ version = "1.0.0"
         self.assertIn("No 'young' Cargo packages found", res.stdout)
         os.remove("Cargo.lock")
 
+    def test_audit_gradle(self):
+        lockfile = """# This is a Gradle generated file for dependency locking.
+org.slf4j:slf4j-api:1.7.25=classpath
+junit:junit:4.12=classpath
+"""
+        Path("gradle.lockfile").write_text(lockfile)
+        res = subprocess.run(["python3", "audit_7days.py", "--gradle"], capture_output=True, text=True)
+        self.assertIn("Auditing gradle.lockfile", res.stdout)
+        # These are old packages
+        self.assertIn("No 'young' Gradle packages found", res.stdout)
+        os.remove("gradle.lockfile")
+
     def test_audit_pipx(self):
         if shutil.which("pipx"):
             res = subprocess.run(["python3", "audit_7days.py", "--pipx"], capture_output=True, text=True)

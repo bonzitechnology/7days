@@ -19,6 +19,7 @@ The utility enforces a delay between the timestamp of a package release and its 
 | **uv** | `--exclude-newer` | v0.5.0+ | `UV_EXCLUDE_NEWER` |
 | **Conda** | `cooldown` | v26.3.0+ | `conda config` |
 | **Cargo** | native | v1.94.0+ | crates.io quarantine status |
+| **Gradle** | audit-only | N/A | `audit_7days.py` scan |
 | **Composer** | audit-only | N/A | `audit_7days.py` scan |
 | **Ruby** | mirror | N/A | `source "https://beta.gem.coop"` |
 
@@ -37,12 +38,12 @@ python3 setup_7days.py
 Scans project lockfiles and queries registry APIs to identify dependencies released within the enforcement window.
 ```bash
 # Ecosystem-specific scan
-python3 audit_7days.py --npm --pip --pipx --cargo --composer
+python3 audit_7days.py --npm --pip --pipx --cargo --composer --gradle
 
 # Comprehensive scan
 python3 audit_7days.py --all
 ```
-**Supported Lockfiles:** `package-lock.json`, `pnpm-lock.yaml`, `poetry.lock`, `requirements.txt`, `composer.lock`, `Cargo.lock`. (Note: `pipx` uses system list).
+**Supported Lockfiles:** `package-lock.json`, `pnpm-lock.yaml`, `poetry.lock`, `requirements.txt`, `composer.lock`, `Cargo.lock`, `gradle.lockfile`. (Note: `pipx` uses system list).
 
 ## Verification Suite
 The project includes a Docker-based environment for verifying enforcement logic across supported ecosystems.

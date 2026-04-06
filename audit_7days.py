@@ -26,7 +26,9 @@ def error(msg): print(f"{RED}[-] {msg}{RESET}")
 def get_pkg_age_npm(name, version):
     try:
         url = f"https://registry.npmjs.org/{name}"
-        with urllib.request.urlopen(url, timeout=10) as response:
+        headers = {"User-Agent": "7days-auditor (https://github.com/7days)"}
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as response:
             data = json.loads(response.read().decode())
             time_str = data.get("time", {}).get(version)
             if time_str:
@@ -37,7 +39,9 @@ def get_pkg_age_npm(name, version):
 def get_pkg_age_pypi(name, version):
     try:
         url = f"https://pypi.org/pypi/{name}/{version}/json"
-        with urllib.request.urlopen(url, timeout=10) as response:
+        headers = {"User-Agent": "7days-auditor (https://github.com/7days)"}
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as response:
             data = json.loads(response.read().decode())
             urls = data.get("urls", [])
             if urls:
@@ -50,7 +54,9 @@ def get_pkg_age_pypi(name, version):
 def get_pkg_age_packagist(name, version):
     try:
         url = f"https://repo.packagist.org/p2/{name}.json"
-        with urllib.request.urlopen(url, timeout=10) as response:
+        headers = {"User-Agent": "7days-auditor (https://github.com/7days)"}
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as response:
             data = json.loads(response.read().decode())
             for pkg_data in data.get("packages", {}).get(name, []):
                 if pkg_data.get("version") == version:
@@ -73,11 +79,30 @@ def get_pkg_age_crates(name, version):
     except: return None
     return None
 
+def get_pkg_age_maven(name, version):
+    try:
+        # name is expected to be "groupId:artifactId"
+        if ":" not in name: return None
+        group, artifact = name.split(":", 1)
+        url = f"https://search.maven.org/solrsearch/select?q=g:%22{group}%22%20AND%20a:%22{artifact}%22%20AND%20v:%22{version}%22&wt=json"
+        headers = {"User-Agent": "7days-auditor (https://github.com/7days)"}
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as response:
+            data = json.loads(response.read().decode())
+            docs = data.get("response", {}).get("docs", [])
+            if docs:
+                timestamp_ms = docs[0].get("timestamp")
+                if timestamp_ms:
+                    return datetime.datetime.fromtimestamp(timestamp_ms / 1000.0, tz=datetime.timezone.utc)
+    except: return None
+    return None
+
 def check_package(pkg_type, name, version, now):
     if pkg_type == "npm": pub_date = get_pkg_age_npm(name, version)
     elif pkg_type == "pypi": pub_date = get_pkg_age_pypi(name, version)
     elif pkg_type == "composer": pub_date = get_pkg_age_packagist(name, version)
     elif pkg_type == "cargo": pub_date = get_pkg_age_crates(name, version)
+    elif pkg_type == "maven": pub_date = get_pkg_age_maven(name, version)
     else: return None
     
     if not pub_date:
@@ -217,6 +242,38 @@ def audit_cargo():
                 found_danger = True
         if not found_danger: success("No 'young' Cargo packages found.")
 
+def audit_gradle():
+    # Gradle lockfile is typically named 'gradle.lockfile' or 'projectname.lockfile' 
+    # and can be nested. We look for 'gradle.lockfile' in current dir and subdirs.
+    files = list(Path(".").rglob("gradle.lockfile"))
+    if not files: return
+    
+    now = datetime.datetime.now(datetime.timezone.utc)
+    tasks = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+        for f in files:
+            log(f"Auditing {f}...")
+            content = f.read_text()
+            for line in content.splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"): continue
+                # Format: group:artifact:version=configurations
+                if "=" in line:
+                    gav, _ = line.split("=", 1)
+                    parts = gav.split(":")
+                    if len(parts) >= 3:
+                        name = f"{parts[0]}:{parts[1]}"
+                        version = parts[2]
+                        tasks.append(executor.submit(check_package, "maven", name, version, now))
+        
+        found_danger = False
+        for future in concurrent.futures.as_completed(tasks):
+            res = future.result()
+            if res and "[DANGER]" in res:
+                print(res)
+                found_danger = True
+        if not found_danger: success("No 'young' Gradle packages found.")
+
 def main():
     parser = argparse.ArgumentParser(description="7days Audit: Scan lockfiles for 'young' dependencies.")
     parser.add_argument("--npm", action="store_true")
@@ -224,14 +281,16 @@ def main():
     parser.add_argument("--pipx", action="store_true")
     parser.add_argument("--composer", action="store_true")
     parser.add_argument("--cargo", action="store_true")
+    parser.add_argument("--gradle", action="store_true")
     parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
-    if not any([args.npm, args.pip, args.pipx, args.composer, args.cargo, args.all]):
+    if not any([args.npm, args.pip, args.pipx, args.composer, args.cargo, args.gradle, args.all]):
         parser.print_help(); sys.exit(1)
     if args.npm or args.all: audit_npm()
     if args.pip or args.all: audit_python()
     if args.pipx or args.all: audit_pipx()
     if args.composer or args.all: audit_composer()
     if args.cargo or args.all: audit_cargo()
+    if args.gradle or args.all: audit_gradle()
 
 if __name__ == "__main__": main()
