@@ -21,7 +21,7 @@ The utility enforces a delay between the timestamp of a package release and its 
 | **Cargo** | native | v1.94.0+ | crates.io quarantine status |
 | **Gradle** | audit-only | N/A | `audit_7days.py` scan |
 | **Composer** | audit-only | N/A | `audit_7days.py` scan |
-| **Ruby** | mirror | N/A | `source "https://beta.gem.coop"` |
+| **Ruby** | mirror | N/A | `source "https://beta.gem.coop/cooldown"` |
 
 ## Intended Usage
 This utility is intended for deployment on development and personal workstations. For production environments or corporate infrastructure, the use of managed internal artifact repositories (e.g., Artifactory, Nexus) with established auditing and promotion workflows is recommended.

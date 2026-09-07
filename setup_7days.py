@@ -457,7 +457,7 @@ def configure_others():
 
     if find_binaries("composer"): warn("Composer: Does not natively support age gates. Use 'audit_7days.py --composer' to scan.")
     if find_binaries("gradle"): warn("Gradle: Does not natively support age gates. Use 'audit_7days.py --gradle' to scan.")
-    if find_binaries("bundle"): warn("Bundler: Requires manual mirror: https://beta.gem.coop")
+    if find_binaries("bundle"): warn("Bundler: Requires manual mirror: https://beta.gem.coop/cooldown")
     else: info("Bundler: Binary not found in PATH.")
     if find_binaries("brew"): warn("Homebrew: Recommended to run 'brew update && brew audit' periodically. See https://github.com/Homebrew/brew/issues/21129 for detail on why cool down is not supported by Homebrew")
     else: info("Homebrew: Binary not found in PATH.")
