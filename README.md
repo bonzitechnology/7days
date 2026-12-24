@@ -15,14 +15,14 @@ The utility enforces a delay between the timestamp of a package release and its 
 | **pnpm** | `minimum-release-age` | v10.16.0+ | `pnpm config` (minutes) |
 | **Yarn** | `npmMinimalAgeGate` | v4.10.0+ | `.yarnrc.yml` |
 | **Bun** | `minimumReleaseAge` | v1.3.0+ | `bunfig.toml` (seconds) |
-| **Deno** | `minimumDependencyAge`| v2.0.0+ | `.deno.json` |
+| **Deno** | `minimumDependencyAge`| v2.6.0+ | `.deno.json` |
 | **pip** | `uploaded-prior-to` | v26.0.0+ | `pip.conf` & Environment Variable (v26.1+ supports `P7D` dynamic gate) |
 | **pipx** | N/A | v1.7.0+ | Inherits pip/uv environment |
 | **uv** | `--exclude-newer` | v0.5.0+ | `UV_EXCLUDE_NEWER` |
-| **Conda** | `cooldown` | v26.3.0+ | `conda config` |
-| **Cargo** | native | v1.94.0+ | crates.io quarantine status |
+| **Conda** | `exclude_newer` (26.9+); `cooldown` (26.3-26.8, legacy) | v26.3.0+ | `conda config` |
+| **Cargo** | `registry.global-min-publish-age` | v1.100.0+ (1.94-1.99: crates.io quarantine only) | `~/.cargo/config.toml` |
 | **Gradle** | audit-only | N/A | `audit_7days.py` scan |
-| **Composer** | audit-only | N/A | `audit_7days.py` scan |
+| **Composer** | `config.policy.cooldown.period` | v2.11.0+ (older: audit-only) | `composer.json` / `COMPOSER_POLICY_COOLDOWN_PERIOD`; `audit_7days.py` scan for older versions |
 | **Ruby** | mirror | N/A | `source "https://beta.gem.coop/cooldown"` |
 
 ## Intended Usage
@@ -76,9 +76,9 @@ bash tests/run_tests.sh
 
 ## Known Limitations
 
-The following package managers do not currently support native release age enforcement:
+The following package managers do not support native release age enforcement:
 
-*   **Composer:** Not natively supported. The community has requested this feature, but it has not yet been implemented. See [Composer Issue #12633](https://github.com/composer/composer/issues/12633) (Status: Not supported as of 2026-04-05). Use `audit_7days.py` for post-install verification.
+*   **Composer < 2.11:** No native support. Composer 2.11 added `config.policy.cooldown`; on older versions use `audit_7days.py` for post-install verification. `setup_7days.py` only reports the setting on 2.11+, it does not write it.
 *   **Homebrew:** Support is not planned by the maintainers. See [Homebrew Issue #21129](https://github.com/Homebrew/brew/issues/21129). It is recommended to use `brew audit` or periodic manual reviews.
 
 ## Manual Overrides
@@ -87,6 +87,8 @@ To bypass enforcement for specific operations (e.g., urgent security patching):
 *   **pip:** `--uploaded-prior-to ""`
 *   **uv:** `--exclude-newer ""`
 *   **Yarn:** `--ignore-age-gate`
+*   **Cargo:** `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`
+*   **Composer:** `--no-cooldown`
 
 ## Credits
 

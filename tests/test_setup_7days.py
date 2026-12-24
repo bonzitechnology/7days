@@ -118,7 +118,10 @@ class TestIntegration(unittest.TestCase):
     def test_conda_enforcement(self):
         print_header("CONDA")
         if not shutil.which("conda"): self.skipTest("CONDA not found")
-        res = subprocess.run(["conda", "config", "--show", "cooldown"], capture_output=True, text=True)
+        ver = subprocess.run(["conda", "--version"], capture_output=True, text=True).stdout
+        m = re.search(r"(\d+)\.(\d+)", ver)
+        key = "exclude_newer" if m and (int(m.group(1)), int(m.group(2))) >= (26, 9) else "cooldown"
+        res = subprocess.run(["conda", "config", "--show", key], capture_output=True, text=True)
         if "7d" in res.stdout: print("CONCLUSION: SUCCESS")
         else: self.fail(f"CONDA config mismatch: {res.stdout.strip()}")
 

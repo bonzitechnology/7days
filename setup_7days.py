@@ -13,11 +13,14 @@ MIN_NPM_VERSION = (11, 10, 0)
 MIN_PNPM_VERSION = (10, 16, 0)
 MIN_YARN_VERSION = (4, 10, 0)
 MIN_BUN_VERSION = (1, 3, 0)
-MIN_DENO_VERSION = (2, 0, 0)
+MIN_DENO_VERSION = (2, 6, 0)  # minimumDependencyAge was introduced in Deno 2.6
 MIN_PIP_VERSION = (26, 0, 0)
 MIN_PIPX_VERSION = (1, 7, 0)
 MIN_CONDA_VERSION = (26, 3, 0)
 MIN_CARGO_VERSION = (1, 94, 0)
+MIN_CARGO_COOLDOWN_VERSION = (1, 100, 0)  # registry.global-min-publish-age stabilised
+MIN_CONDA_EXCLUDE_NEWER_VERSION = (26, 9, 0)  # exclude_newer setting
+MIN_COMPOSER_COOLDOWN_VERSION = (2, 11, 0)  # config.policy.cooldown
 
 # Colors for terminal output
 BLUE = "\033[94m"
@@ -397,7 +400,11 @@ def configure_python_ecosystem():
         for path in conda_bins:
             v = get_tool_version(path, "conda")
             if v:
-                if parse_version(v) >= MIN_CONDA_VERSION:
+                if parse_version(v) >= MIN_CONDA_EXCLUDE_NEWER_VERSION:
+                    subprocess.run([path, "config", "--set", "exclude_newer", f"{COOLDOWN_DAYS}d"], check=True, capture_output=True)
+                    success(f"Configured Conda at {path} (exclude_newer)")
+                elif parse_version(v) >= MIN_CONDA_VERSION:
+                    # Legacy behaviour for conda < 26.9, unchanged
                     subprocess.run([path, "config", "--set", "cooldown", f"{COOLDOWN_DAYS}d"], check=True, capture_output=True)
                     success(f"Configured Conda at {path}")
                 else: version_too_low("conda", v, MIN_CONDA_VERSION, path)
@@ -450,12 +457,21 @@ def configure_others():
         for path in bins:
             v = get_tool_version(path, name)
             if v:
-                if parse_version(v) >= min_v:
+                if parse_version(v) >= MIN_CARGO_COOLDOWN_VERSION:
+                    if update_ini_file(Path.home() / ".cargo" / "config.toml", "registry", "global-min-publish-age", f'"{COOLDOWN_DAYS} days"'):
+                        success(f"Configured Cargo at {path} (v{v}) with registry.global-min-publish-age")
+                    else: info(f"Cargo: Already configured at {path}")
+                elif parse_version(v) >= min_v:
                     success(f"Verified Cargo at {path} (v{v}): Natively protected via crates.io quarantine.")
                 else: version_too_low(name, v, min_v, path)
             else: info(f"{name}: Could not verify version at {path}")
 
-    if find_binaries("composer"): warn("Composer: Does not natively support age gates. Use 'audit_7days.py --composer' to scan.")
+    for path in find_binaries("composer"):
+        v = get_tool_version(path, "composer")
+        if v and parse_version(v) >= MIN_COMPOSER_COOLDOWN_VERSION:
+            info(f"Composer v{v} supports cooldowns. Set COMPOSER_POLICY_COOLDOWN_PERIOD=\"{COOLDOWN_DAYS} days\" or config.policy.cooldown.period in composer.json.")
+        else:
+            warn("Composer: Versions before 2.11 do not support age gates. Upgrade, or use 'audit_7days.py --composer' to scan.")
     if find_binaries("gradle"): warn("Gradle: Does not natively support age gates. Use 'audit_7days.py --gradle' to scan.")
     if find_binaries("bundle"): warn("Bundler: Requires manual mirror: https://beta.gem.coop/cooldown")
     else: info("Bundler: Binary not found in PATH.")
