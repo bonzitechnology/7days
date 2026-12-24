@@ -2,10 +2,10 @@
 
 # 7days: Dependency Release Age Enforcement
 
-`7days` is a utility for enforcing a 7-day minimum release age on system package managers. It is designed to mitigate supply chain risks by ensuring dependencies have been available in public registries for a sufficient period to allow for community audit or automated retraction.
+`7days` sets a 7-day minimum release age on your package managers. A dependency has to be public for a week before you can install it, which gives the community time to spot and pull malicious releases.
 
-## Functionality 
-The utility enforces a delay between the timestamp of a package release and its availability for local installation. This period allows for the detection and removal of malicious or broken releases before they are ingested into a development or production environment.
+## How it works
+The package manager ignores any version published less than 7 days ago. Malicious or broken releases are usually caught and removed within that window, before they reach your machine.
 
 ## Supported Package Managers
 
@@ -26,18 +26,18 @@ The utility enforces a delay between the timestamp of a package release and its 
 | **Ruby** | mirror | N/A | `source "https://beta.gem.coop/cooldown"` |
 
 ## Intended Usage
-This utility is intended for deployment on development and personal workstations. For production environments or corporate infrastructure, the use of managed internal artifact repositories (e.g., Artifactory, Nexus) with established auditing and promotion workflows is recommended.
+This is meant for development and personal workstations. For production or corporate infrastructure, use an internal artifact repository (e.g., Artifactory, Nexus) with its own auditing and promotion workflow.
 
 ## Components
 
 ### Configuration Script (`setup_7days.py`)
-Automates the configuration of local package managers. For tools requiring absolute timestamps (e.g., `pip`), it injects dynamic date calculations into shell profiles (`.bashrc`, `.zshrc`) to maintain a rolling enforcement window.
+Configures the package managers installed on your machine. For tools that only accept an absolute timestamp (e.g., `pip` before 26.1), it adds a line to your shell profile (`.bashrc`, `.zshrc`) that computes the date on each shell start, so the 7-day window keeps rolling.
 ```bash
 python3 setup_7days.py
 ```
 
 ### Audit Tool (`audit_7days.py`)
-Scans project lockfiles and queries registry APIs to identify dependencies released within the enforcement window.
+Reads project lockfiles, queries the registry APIs, and lists any dependency released within the last 7 days.
 ```bash
 # Ecosystem-specific scan
 python3 audit_7days.py --npm --pip --pipx --cargo --composer --gradle
@@ -48,10 +48,10 @@ python3 audit_7days.py --all
 **Supported Lockfiles:** `package-lock.json`, `pnpm-lock.yaml`, `poetry.lock`, `requirements.txt`, `composer.lock`, `Cargo.lock`, `gradle.lockfile`. (Note: `pipx` uses system list).
 
 ## Verification Suite
-The project includes a Docker-based environment for verifying enforcement logic across supported ecosystems.
+The tests run in Docker and cover each supported package manager.
 
 ### Automated Suite
-A single script is provided to build the environment and run all tests (Unittest, Integration, and Empirical).
+One script builds the image and runs all tests (unit, integration, empirical).
 ```bash
 bash tests/run_tests.sh
 ```
@@ -61,28 +61,26 @@ bash tests/run_tests.sh
     ```bash
     docker build -t 7days-test -f tests/Dockerfile .
     ```
-*   **Unit Tests:** Verifies internal logic using mocked dependencies.
+*   **Unit Tests:** Tests the script logic with mocked dependencies.
     ```bash
     docker run --rm 7days-test python3 tests/test_setup_7days.py
     ```
-*   **Structural Integration:** Verifies correct configuration file generation and placement.
+*   **Structural Integration:** Checks that config files are written to the right places.
     ```bash
     docker run --rm 7days-test python3 tests/test_7days_docker.py
     ```
-*   **Empirical Verification:** Verifies end-to-end enforcement by attempting to install packages with specific release ages and confirming the expected block or version downgrade behavior.
+*   **Empirical Verification:** Installs packages of known ages and checks that new ones are blocked or downgraded.
     ```bash
     docker run --rm 7days-test python3 tests/empirical_test.py
     ```
 
 ## Known Limitations
 
-The following package managers do not support native release age enforcement:
-
-*   **Composer < 2.11:** No native support. Composer 2.11 added `config.policy.cooldown`; on older versions use `audit_7days.py` for post-install verification. `setup_7days.py` only reports the setting on 2.11+, it does not write it.
-*   **Homebrew:** Support is not planned by the maintainers. See [Homebrew Issue #21129](https://github.com/Homebrew/brew/issues/21129). It is recommended to use `brew audit` or periodic manual reviews.
+*   **Composer:** `setup_7days.py` does not configure it. Composer 2.11+ has a cooldown, which you set yourself with `config.policy.cooldown.period` in `composer.json` or `COMPOSER_POLICY_COOLDOWN_PERIOD="7 days"`. Older versions have no age gate, so run `audit_7days.py --composer` after installing.
+*   **Homebrew:** No age gate, and the maintainers don't plan to add one. See [Homebrew Issue #21129](https://github.com/Homebrew/brew/issues/21129). Use `brew audit` or review updates by hand.
 
 ## Manual Overrides
-To bypass enforcement for specific operations (e.g., urgent security patching):
+To skip the age check for one command (e.g., an urgent security patch):
 *   **npm/Bun:** `--min-release-age 0`
 *   **pip:** `--uploaded-prior-to ""`
 *   **uv:** `--exclude-newer ""`
@@ -96,4 +94,4 @@ Developed by kronicd & swarley
 
 ## Contributions
 
-Contributions are welcome, if you are adding a new package manager then please ensure that your pull request includes tests as well.
+Contributions are welcome. If you add a package manager, include tests in your pull request.
